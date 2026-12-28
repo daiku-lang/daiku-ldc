@@ -94,3 +94,33 @@ Expression lowerVoidAssign(AssignExp exp, Scope* sc)
     }
     return analyzeCall(callHook(exp.loc, "assignUndefined", sink), sc);
 }
+
+/**
+ * Create a statement which passes the name of a local variable to the library.
+ *
+ * The statement is `daiku.core.hooks.setName(variable, "variable")`.
+ *
+ * Params:
+ *     s = the statement which declares the variable
+ *     sc = the current scope
+ *
+ * Returns:
+ * The statement, or null if `s` does not declare a hardware value.
+ */
+Statement nameVariable(Statement s, Scope* sc)
+{
+    auto es = s.isExpStatement();
+    auto de = es && es.exp ? es.exp.isDeclarationExp() : null;
+    auto vd = de ? de.declaration.isVarDeclaration() : null;
+    if (!vd || !vd.type || vd.isDataseg()
+        || vd.storage_class & (STC.manifest | STC.ref_ | STC.temp) || !vd.type.isMutable())
+        return null;
+    const name = vd.ident.toString();
+    if ((name.length >= 2 && name[0 .. 2] == "__") || !isLogic(sc))
+        return null;
+    if (!containsHardware(vd.type, sc))
+        return null;
+    auto call = callHook(vd.loc, "setName", new VarExp(vd.loc, vd),
+        new StringExp(vd.loc, name));
+    return new ExpStatement(vd.loc, call);
+}

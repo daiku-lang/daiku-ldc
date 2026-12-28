@@ -61,6 +61,19 @@ __gshared Ordinary ordinary;
     kind = void;
 }
 
+@logic void names(Value parameter)
+{
+    Value first = parameter;
+    auto second = first;
+    Pair third;
+    const fourth = first;
+    enum fifth = Value("constant");
+    immutable sixth = 6;
+    {
+        Value inner;
+    }
+}
+
 void plain()
 {
     // Only enums are lowered in other functions.
@@ -76,6 +89,7 @@ void main()
     assert(record({ assignments(); }) == "Pair=;Value[2]=;Kind=;Value=;custom;Value[2]=;");
     assert(value.text == "x");
     assert(record({ voids(); }) == "Pair=void;Value=void;Value=void;Kind=void;");
+    assert(record({ names(value); }) == "Value first;Value second;Pair third;Value inner;");
     assert(record({ plain(); }) == "Kind=;");
     assert(ordinary.a[1] == 2);
     printf("Success\n");

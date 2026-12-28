@@ -320,6 +320,14 @@ Statement statementSemanticVisit(Statement s, Scope* sc)
                 }
             }
 
+            /* Daiku: Local variables should have the same name in the generated code. The library
+             * can not determine the name of a variable, so `setName(x, "x")` is inserted after its
+             * declaration. The declaration was just analyzed, so the type is also known for `auto`.
+             * The new statement is analyzed in the next iteration of this loop.
+             */
+            if (auto named = daiku.nameVariable(s, sc))
+                cs.statements.insert(i + 1, named);
+
             Statement sentry;
             Statement sexception;
             Statement sfinally;
