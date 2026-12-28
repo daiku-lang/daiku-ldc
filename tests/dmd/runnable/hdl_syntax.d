@@ -8,7 +8,7 @@ Success
 */
 import core.stdc.stdio : printf;
 import daiku.core.component;
-import daiku.core.hooks : created;
+import daiku.core.hooks : created, undefinedValue;
 import imports.hardware;
 
 alias attributes(alias symbol) = __traits(getAttributes, symbol);
@@ -46,7 +46,7 @@ alias attributes(alias symbol) = __traits(getAttributes, symbol);
     {
         @input Value first, second;
         @output @reg Value third;
-        @(1) @reg @output Value fourth;
+        @(1) @reg @output Value fourth = void;
         @(output, 2) Value fifth;
         static if (hasExtra)
             @input Value extra;
@@ -64,11 +64,11 @@ alias attributes(alias symbol) = __traits(getAttributes, symbol);
         @output Stream!T output;
     }
 
-    @reg Value a;
+    @reg Value a = void;
     @reg
     {
         Value b;
-        Value c;
+        Value c = void;
     }
     Derived child;
 
@@ -91,11 +91,15 @@ static assert(is(attributes!(C.Port.first)[0] == input));
 static assert(is(attributes!(C.Port.second)[0] == input));
 static assert(is(attributes!(C.Port.third)[0] == output));
 static assert(is(attributes!(C.Port.third)[1] == reg));
+static assert(attributes!(C.Port.fourth).length == 4);
+static assert(is(attributes!(C.Port.fourth)[3] == undefinedValue));
 static assert(is(attributes!(C.Port.fifth)[0] == output));
 static assert(is(attributes!(C.Port.input)[0] == .input));
 static assert(is(attributes!(C.Port.output)[0] == .output));
 static assert(is(typeof(C.Port.another) == Value) && !is(typeof(C.Port.extra)));
 static assert(is(typeof(Complete!(Value, true).Port.extra) == Value));
+static assert(attributes!(C.a).length == 2 && attributes!(C.b).length == 1);
+static assert(attributes!(C.c).length == 2);
 // The members of the library are added after `static if` was evaluated.
 static assert(C.portCount == 9 && Complete!(Value, true).portCount == 8);
 

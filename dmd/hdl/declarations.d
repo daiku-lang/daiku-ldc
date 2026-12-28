@@ -13,6 +13,7 @@
  *     }                                        }
  *                                              Port port;
  *                                              alias port this;
+ *     @reg UInt!4 state = void;                @reg @undefinedValue UInt!4 state;
  *                                              mixin ComponentMembers;
  * }                                        }
  * ---
@@ -151,7 +152,9 @@ private void completeMembers(Dsymbols* members, Scope* sc, bool isPort)
         auto member = (*members)[i];
         if (!member)
             continue;
-        if (auto anonymous = member.isAnonDeclaration())
+        if (auto vd = member.isVarDeclaration())
+            (*members)[i] = replaceVoid(vd);
+        else if (auto anonymous = member.isAnonDeclaration())
         {
             if (!isPort || anonymous.isunion)
                 continue;
@@ -204,6 +207,7 @@ private void completePortMembers(Dsymbols* members, Scope* sc, bool hasDirection
                 error(vd.loc, "port `%s` needs a direction, either `@input` or `@output`",
                     vd.ident.toChars());
             }
+            member = replaceVoid(vd);
         }
         else if (auto ad = member.isAttribDeclaration())
         {
@@ -224,6 +228,21 @@ private void eachBlock(AttribDeclaration ad, scope void delegate(Dsymbols*) visi
     visit(ad.decl);
     if (ad.dsym == DSYM.conditionalDeclaration || ad.dsym == DSYM.staticIfDeclaration)
         visit((cast(ConditionalDeclaration) cast(void*) ad).elsedecl);
+}
+
+/// Replace the initializer `void` by an attribute, as it is not visible for the library.
+private Dsymbol replaceVoid(VarDeclaration vd)
+{
+    if (!vd._init || !vd._init.isVoidInitializer())
+        return vd;
+    auto attribute = findType(vd.loc, "hooks", "undefinedValue");
+    if (!attribute)
+        return vd;
+    vd._init = null;
+    auto attributes = new Expressions(new TypeExp(vd.loc, attribute));
+    auto contents = new Dsymbols();
+    contents.push(vd);
+    return new UserAttributeDeclaration(attributes, contents);
 }
 
 /**
