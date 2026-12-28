@@ -11,6 +11,7 @@ public import dmd.hdl.assignment : lowerAssign, lowerVoidAssign, markLocalFuncti
 public import dmd.hdl.bits : checkIndexAssign, lowerIndex, lowerShift;
 public import dmd.hdl.constants : convertConstant, convertOperands, isConvertible, setExpectedType;
 public import dmd.hdl.control : checkJump, lowerIf, lowerSwitch;
+public import dmd.hdl.declarations : checkAnonymous, completeClass, completeStruct;
 public import dmd.hdl.enums : numberMember;
 public import dmd.hdl.operators : hasBinaryOperator, lowerBinary, lowerConditional, lowerNot;
 public import dmd.hdl.returns : finishFunction, lowerReturn;

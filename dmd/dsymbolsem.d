@@ -3653,6 +3653,11 @@ else
 
         if (!scd.decl)
             return;
+        /* Daiku: The anonymous `@port struct` of a component has already been replaced by a struct
+         * with a name, see `completeClass`. If there still is one, it is not in a component. D
+         * would add its fields to the enclosing class without an error, so it is reported here.
+         */
+        daiku.checkAnonymous(scd, sc);
 
         sc = sc.push();
         sc.stc &= ~(STC.auto_ | STC.scope_ | STC.static_ | STC.gshared);
@@ -4767,6 +4772,12 @@ else
                 sd.classKind = ClassKind.c;
             sd.cppnamespace = sc.namespace;
             sd.cppmangle = sc.cppmangle;
+            /* Daiku: Verifies that all fields of a `@port struct` have a direction, and makes the
+             * struct static, so that it can be used in other components. The attributes of the
+             * struct were set above, and its members have not been analyzed yet. Later, they could
+             * not be changed.
+             */
+            daiku.completeStruct(sd, sc);
         }
         else if (sd.symtab && !scx)
             return;
@@ -5290,6 +5301,13 @@ else
             cldec.cppmangle = sc.cppmangle;
             if (sc.linkage == LINK.objc)
                 objc.setObjc(cldec);
+            /* Daiku: Adds the parts of a `@component class` which the user does not have to write:
+             * the base class `Component`, the field `port`, and the constructors and `connect` from
+             * the library. This is the only suitable place. The attributes of the class were set
+             * above, so components can be detected. Base classes and members are analyzed below, so
+             * everything which is added here is handled like ordinary source code.
+             */
+            daiku.completeClass(cldec, sc);
         }
         else if (cldec.symtab && !scx)
         {
