@@ -1896,6 +1896,18 @@ Statement statementSemanticVisit(Statement s, Scope* sc)
         ss.condition = ss.condition.expressionSemantic(sc);
         ss.condition = resolveProperties(sc, ss.condition);
 
+        /* Daiku: If the condition is a hardware value, the statement is replaced by a chain of `if`
+         * statements, which are then lowered to multiplexers. The code below only supports integers
+         * and strings, and needs labels which are known at compile time and different from each
+         * other. This does not apply to patterns. As for `if`, the cases must not have been
+         * analyzed.
+         */
+        if (auto lowered = daiku.lowerSwitch(ss, sc))
+        {
+            result = lowered;
+            return;
+        }
+
         Type att = null;
         TypeEnum te = null;
         while (!ss.condition.isErrorExp())
@@ -4859,7 +4871,10 @@ public auto makeTupleForeach(Scope* sc, bool isStatic, bool isDecl, ForeachState
  * Returns:
  *     The array of `Statements`, or `null` if no flattening necessary
  */
-private Statements* flatten(Statement statement, Scope* sc)
+/* Daiku: This function is not private, as `lowerSwitch` uses it to find cases in a `static
+ * foreach`.
+ */
+Statements* flatten(Statement statement, Scope* sc)
 {
     static auto errorStatements()
     {
