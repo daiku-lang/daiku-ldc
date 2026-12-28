@@ -1,0 +1,70 @@
+/**
+ * Lowering of assignments and declarations of hardware values.
+ *
+ * D assigns structs and static arrays by copying their contents, and does not call the assignment
+ * operators of the elements in all cases. Hardware values need this call, as an assignment to a
+ * register or a port is a part of the circuit.
+ */
+
+module dmd.hdl.assignment;
+
+import dmd.astenums;
+import dmd.declaration;
+import dmd.dcast;
+import dmd.dscope;
+import dmd.dsymbolsem;
+import dmd.errors;
+import dmd.expression;
+import dmd.expressionsem;
+import dmd.func;
+import dmd.hdl.library;
+import dmd.id;
+import dmd.location;
+import dmd.mtype;
+import dmd.opover : search_function;
+import dmd.statement;
+import dmd.tokens;
+import dmd.typesem;
+
+/**
+ * Lower an assignment for which D does not call an assignment operator.
+ *
+ * `a = b` becomes `daiku.core.hooks.assign(a, b)`. Structs and static arrays are only lowered in
+ * `@logic` functions. Enums are lowered in all functions.
+ *
+ * Params:
+ *     exp = the assignment. Both operands have been analyzed.
+ *     sc = the current scope
+ *
+ * Returns:
+ * The analyzed result, or null if the assignment does not have to be modified.
+ */
+Expression lowerAssign(AssignExp exp, Scope* sc)
+{
+    if (exp.op != EXP.assign || exp.e1.isSliceExp())
+        return null;
+    auto type = exp.e1.type;
+    auto base = type.toBasetype();
+    if (!type.isTypeEnum())
+    {
+        if (!base.isTypeStruct() && !base.isTypeSArray())
+            return null;
+        if (auto ts = base.isTypeStruct())
+        {
+            // The assignment operator of a type is not replaced.
+            auto operator = search_function(ts.sym, Id.opAssign);
+            auto fd = operator ? operator.isFuncDeclaration() : null;
+            if (operator && !(fd && fd.isGenerated))
+                return null;
+        }
+        if (!isLogic(sc))
+            return null;
+    }
+
+    if (!containsHardware(type, sc))
+        return null;
+    auto source = exp.e2;
+    if (source.implicitConvTo(type))
+        source = source.implicitCastTo(sc, type);
+    return analyzeCall(callHook(exp.loc, "assign", exp.e1, source), sc);
+}

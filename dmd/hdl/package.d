@@ -7,6 +7,7 @@
 
 module dmd.hdl;
 
+public import dmd.hdl.assignment : lowerAssign;
 public import dmd.hdl.bits : checkIndexAssign, lowerIndex, lowerShift;
 public import dmd.hdl.constants : convertConstant, convertOperands, isConvertible;
 public import dmd.hdl.enums : numberMember;

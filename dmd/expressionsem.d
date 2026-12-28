@@ -12262,6 +12262,16 @@ version (IN_LLVM)
             exp.e2 = e2x;
         }
 
+        /* Daiku: An assignment to a register or a port is a part of the circuit, so the library has
+         * to be called for each hardware value. D does this if the type itself has an `opAssign`.
+         * But it copies the memory of enums and static arrays, and the fields of structs, which
+         * would replace the reference to the register. In this case, `assign(a, b)` is called
+         * instead. Both operands have been analyzed and constants are converted, but the assignment
+         * has not been rewritten yet.
+         */
+        if (auto e = daiku.lowerAssign(exp, sc))
+            return setResult(e);
+
         /* Rewrite tuple assignment as a tuple of assignments.
          */
         {
