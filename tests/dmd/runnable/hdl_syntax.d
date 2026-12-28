@@ -8,7 +8,7 @@ Success
 */
 import core.stdc.stdio : printf;
 import daiku.core.component;
-import daiku.core.hooks : created, undefinedValue;
+import daiku.core.hooks : created, externalName, undefinedValue;
 import imports.hardware;
 
 alias attributes(alias symbol) = __traits(getAttributes, symbol);
@@ -39,7 +39,7 @@ alias attributes(alias symbol) = __traits(getAttributes, symbol);
     }
 }
 
-@component @(1) final class Complete(T, bool hasExtra = false)
+@component extern(Verilog, "external") @(1) final class Complete(T, bool hasExtra = false)
     if (is(T == Value))
 {
     @port struct
@@ -78,6 +78,10 @@ alias attributes(alias symbol) = __traits(getAttributes, symbol);
     }
 }
 
+extern(Verilog) @component class Named
+{
+}
+
 static assert(is(Stream!Value == struct));
 static assert(is(attributes!(Stream!(Value).data)[0] == output));
 static assert(is(attributes!(Stream!(Value).ready)[0] == input));
@@ -103,7 +107,9 @@ static assert(attributes!(C.c).length == 2);
 // The members of the library are added after `static if` was evaluated.
 static assert(C.portCount == 9 && Complete!(Value, true).portCount == 8);
 
-static assert(attributes!(C).length == 2 && is(attributes!C[0] == component));
+static assert(attributes!(C).length == 3 && is(attributes!C[0] == component));
+static assert(attributes!C[1] == externalName("external"));
+static assert(attributes!Named[0] == externalName(null));
 
 mixin("@component class Mixed { @port struct { @input Value a; } }");
 static assert(is(typeof(Mixed.port.a) == Value));

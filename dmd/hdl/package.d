@@ -3,6 +3,9 @@
  *
  * This module contains all functions which are called by the other parts of the front end. It
  * should be imported as `import daiku = dmd.hdl;`, so that all calls start with `daiku`.
+ *
+ * The parser uses the module `dmd.hdl.syntax` instead, as it must not depend on the semantic
+ * analysis.
  */
 
 module dmd.hdl;

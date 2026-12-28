@@ -18,6 +18,7 @@ import core.stdc.string;
 
 import dmd.astenums;
 import dmd.errorsink;
+import daiku = dmd.hdl.syntax;
 import dmd.id;
 import dmd.identifier;
 import dmd.lexer;
@@ -36,6 +37,11 @@ alias CompileEnv = dmd.lexer.CompileEnv;
  */
 class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
 {
+    /* Daiku: Functions which parse `extern(Verilog)`. They need access to the state of the parser,
+     * but are located in a separate module to keep the changes in this file small.
+     */
+    mixin daiku.HardwareSyntax!AST;
+
     AST.ModuleDeclaration* md;
 
     protected
@@ -818,6 +824,18 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                 }
             case TOK.extern_:
                 {
+                    /* Daiku: `extern(Verilog, "name")` specifies the name of a component in the
+                     * generated code. It is not a linkage of D, so the code below would report an
+                     * error. As no other part of the compiler needs this information, it is
+                     * replaced by an attribute which is evaluated by the library. Then, parsing
+                     * continues as after any other attribute.
+                     */
+                    if (isVerilogLinkage())
+                    {
+                        pAttrs.udas = AST.UserAttributeDeclaration.concat(pAttrs.udas,
+                            parseVerilogLinkage());
+                        goto Lautodecl;
+                    }
                     if (peekNext() != TOK.leftParenthesis)
                     {
                         stc = STC.extern_;
