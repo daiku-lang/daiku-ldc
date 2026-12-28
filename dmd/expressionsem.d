@@ -12007,6 +12007,14 @@ version (IN_LLVM)
 
         Expression e1old = exp.e1;
 
+        /* Daiku: `a = void;` means that the value of `a` does not matter. The parser represents it
+         * as an assignment whose right side is the type `void`. This has to be the first step, as
+         * all of the following code expects a value on the right side. The function also analyzes
+         * `a`.
+         */
+        if (auto e = daiku.lowerVoidAssign(exp, sc))
+            return setResult(e);
+
         if (auto e2comma = exp.e2.isCommaExp())
         {
             if (!e2comma.isGenerated && !sc.inCfile)

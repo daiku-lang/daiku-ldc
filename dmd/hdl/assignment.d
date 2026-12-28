@@ -68,3 +68,29 @@ Expression lowerAssign(AssignExp exp, Scope* sc)
         source = source.implicitCastTo(sc, type);
     return analyzeCall(callHook(exp.loc, "assign", exp.e1, source), sc);
 }
+
+/**
+ * Lower `a = void`, which means that the value of `a` does not matter.
+ *
+ * The statement becomes `daiku.core.hooks.assignUndefined(a)`.
+ *
+ * Returns:
+ * The analyzed result, or null if `exp` is a different assignment.
+ */
+Expression lowerVoidAssign(AssignExp exp, Scope* sc)
+{
+    // The parser only creates this expression for `= void`.
+    auto te = exp.e2.isTypeExp();
+    if (!te || te.type.ty != Tvoid || exp.op != EXP.assign)
+        return null;
+    auto sink = exp.e1.expressionSemantic(sc);
+    if (sink.isErrorExp())
+        return sink;
+    if (!containsHardware(sink.type, sc))
+    {
+        error(exp.loc, "`= void` can only be assigned to a hardware value, not to `%s` of type"
+            ~ " `%s`", sink.toChars(), sink.type.toChars());
+        return ErrorExp.get();
+    }
+    return analyzeCall(callHook(exp.loc, "assignUndefined", sink), sc);
+}

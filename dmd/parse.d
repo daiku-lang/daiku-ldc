@@ -9432,6 +9432,18 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
         case TOK.assign:
             checkRequiredParens();
             nextToken();
+            /* Daiku: `a = void;` means that the value of `a` does not matter. In D, `void` is only
+             * allowed in the initializer of a declaration. It is not an expression, so
+             * `parseAssignExp` would report an error. It is only accepted as a complete statement,
+             * so the meaning of existing code does not change. See `lowerVoidAssign` for the
+             * semantic analysis.
+             */
+            if (token.value == TOK.void_ && peekNext() == TOK.semicolon)
+            {
+                e = new AST.AssignExp(loc, e, new AST.TypeExp(token.loc, AST.Type.tvoid));
+                nextToken();
+                break;
+            }
             auto e2 = parseAssignExp();
             e = new AST.AssignExp(loc, e, e2);
             break;

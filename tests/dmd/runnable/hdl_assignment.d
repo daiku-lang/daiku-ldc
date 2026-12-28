@@ -53,6 +53,14 @@ __gshared Ordinary ordinary;
     pair.b = array;
 }
 
+@logic void voids()
+{
+    pair = void;
+    pair.a = void;
+    array[1] = void;
+    kind = void;
+}
+
 void plain()
 {
     // Only enums are lowered in other functions.
@@ -67,6 +75,7 @@ void main()
 {
     assert(record({ assignments(); }) == "Pair=;Value[2]=;Kind=;Value=;custom;Value[2]=;");
     assert(value.text == "x");
+    assert(record({ voids(); }) == "Pair=void;Value=void;Value=void;Kind=void;");
     assert(record({ plain(); }) == "Kind=;");
     assert(ordinary.a[1] == 2);
     printf("Success\n");
