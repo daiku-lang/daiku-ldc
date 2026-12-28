@@ -6,3 +6,5 @@
  */
 
 module dmd.hdl;
+
+public import dmd.hdl.constants : convertConstant, convertOperands, isConvertible;

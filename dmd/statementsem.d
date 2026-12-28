@@ -41,6 +41,7 @@ import dmd.expressionsem;
 import dmd.func;
 import dmd.funcsem;
 import dmd.globals;
+import daiku = dmd.hdl;
 import dmd.hdrgen;
 // IN_LLVM import dmd.iasm;
 import dmd.id;
@@ -2660,6 +2661,12 @@ version (IN_LLVM)
             }
             if (checkNonAssignmentArrayOp(rs.exp))
                 rs.exp = ErrorExp.get();
+            /* Daiku: Converts a constant to the return type. `implicitCastTo` would also do this
+             * later. But if the constant does not fit, D would replace the error by a message which
+             * only states that the types do not match.
+             */
+            if (tret)
+                rs.exp = daiku.convertConstant(rs.exp, tret, sc);
 
             if (fd.ident == Id.apply && rs.exp.isConst() && rs.exp.toInteger() != 0)
             {

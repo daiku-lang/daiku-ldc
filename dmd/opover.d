@@ -30,6 +30,7 @@ import dmd.expression;
 import dmd.expressionsem;
 import dmd.func;
 import dmd.funcsem;
+import daiku = dmd.hdl;
 import dmd.hdrgen;
 import dmd.id;
 import dmd.identifier;
@@ -550,6 +551,15 @@ Expression opOverloadBinary(BinExp e, Scope* sc, Type[2] aliasThisStop)
 {
     if (Expression err = binSemanticProp(e, sc))
         return err;
+    /* Daiku: In `a + 1`, the constant is converted to the type of `a`. `opBinary` of the library
+     * could also accept an integer, but it only sees a run-time argument. It could not report a
+     * constant which does not fit before the program runs. This requires the types of both
+     * operands, which are known now, and has to be done before `opBinary` is selected using these
+     * types.
+     */
+    daiku.convertOperands(e.op, e.e1, e.e2, sc);
+    if (e.e1.isErrorExp() || e.e2.isErrorExp())
+        return ErrorExp.get();
 
     AggregateDeclaration ad1 = isAggregate(e.e1.type);
     AggregateDeclaration ad2 = isAggregate(e.e2.type);

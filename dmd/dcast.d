@@ -31,6 +31,7 @@ import dmd.expressionsem;
 import dmd.func;
 import dmd.funcsem;
 import dmd.globals;
+import daiku = dmd.hdl;
 import dmd.hdrgen;
 import dmd.location;
 import dmd.impcnvtab;
@@ -311,6 +312,16 @@ Expression implicitCastTo(Expression e, Scope* sc, Type t)
  */
 MATCH implicitConvTo(Expression e, Type t)
 {
+    /* Daiku: Constants can be used where a hardware type is expected, for example `5` for a
+     * parameter of type `UInt!8`. D has no implicit conversion from an integer to a struct: it only
+     * calls a constructor in an initialization, but not for arguments or `return`. All of these
+     * cases ask this function whether a conversion exists, and overload resolution uses the result.
+     * `MATCH.convert` is the weakest match, so an overload with a parameter of type `int` is still
+     * preferred. This only reports that the conversion is possible. It is done in `castTo`.
+     */
+    if (daiku.isConvertible(e, t))
+        return MATCH.convert;
+
     MATCH visit(Expression e)
     {
         version (none)
@@ -2072,6 +2083,15 @@ Type toStaticArrayType(SliceExp e)
  */
 Expression castTo(Expression e, Scope* sc, Type t, Type att = null)
 {
+    /* Daiku: Performs the conversion which was announced by `implicitConvTo`. All implicit
+     * conversions end up here. The constant `5` is replaced by the call
+     * `UInt!(8).opHardwareConstant(5)`, which is also evaluated at compile time to report constants
+     * which do not fit. The code below would report an error, as it can not cast an integer to a
+     * struct.
+     */
+    if (daiku.isConvertible(e, t))
+        return daiku.convertConstant(e, t, sc);
+
     //printf("castTo(e: %s from: %s to: %s\n", e.toChars(), e.type.toChars(), t.toChars());
 
     Expression visit(Expression e)
