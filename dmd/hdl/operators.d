@@ -130,3 +130,28 @@ Expression lowerNot(NotExp exp, Scope* sc)
         return null;
     return callOperator(exp.loc, exp.e1, Operator.unary, toArguments(exp.loc, "!"), null, sc);
 }
+
+/**
+ * Verify that a hardware value can be used as a condition.
+ *
+ * Params:
+ *     loc = location of the statement or the expression
+ *     name = keyword or operator which uses the condition
+ *     condition = the condition, which is a hardware value
+ *     sc = the current scope
+ *
+ * Returns:
+ * False if an error was reported.
+ */
+bool checkCondition(Loc loc, const(char)* name, Expression condition, Scope* sc)
+{
+    if (!isLogic(sc))
+        error(loc, "`%s` can only depend on the hardware value `%s` in a `@logic` function", name,
+            condition.toChars());
+    else if (!isTruthValue(condition.type))
+        error(loc, "the condition of `%s` has to be a `Bool`, but `%s` is a `%s`", name,
+            condition.toChars(), condition.type.toChars());
+    else
+        return true;
+    return false;
+}

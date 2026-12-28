@@ -1684,6 +1684,17 @@ Statement statementSemanticVisit(Statement s, Scope* sc)
             ifs.condition = new CommaExp(ifs.loc, de, ve);
             ifs.condition = ifs.condition.expressionSemantic(scd);
 
+            /* Daiku: A variable can not be declared in the condition of a hardware `if`. This only
+             * reports an error. Otherwise, the conversion to `bool` below would lead to a confusing
+             * message.
+             */
+            if (auto lowered = daiku.lowerIf(ifs, scd))
+            {
+                scd.pop();
+                result = lowered;
+                return;
+            }
+
             if (ifs.match.edtor)
             {
                 Statement sdtor = new DtorExpStatement(ifs.loc, ifs.match.edtor, ifs.match);
@@ -1707,6 +1718,21 @@ Statement statementSemanticVisit(Statement s, Scope* sc)
 
             ifs.condition = ifs.condition.expressionSemantic(scd);
             ifs.condition = resolveProperties(scd, ifs.condition);
+
+            /* Daiku: If the condition is a hardware value, both branches are a part of the circuit.
+             * D would only execute one of them while the circuit is built. So the statement is
+             * replaced by `ifElse(condition, { ... }, { ... })`, and the library executes both
+             * functions. At this point, the type of the condition is known, but it was not
+             * converted to `bool`. The branches were not analyzed, which is important: they are
+             * moved to function literals, which affects the meaning of `return` and the access to
+             * local variables.
+             */
+            if (auto lowered = daiku.lowerIf(ifs, scd))
+            {
+                scd.pop();
+                result = lowered;
+                return;
+            }
             ifs.condition = ifs.condition.addDtorHook(scd);
         }
         if (checkNonAssignmentArrayOp(ifs.condition))
@@ -3048,6 +3074,15 @@ version (IN_LLVM)
                 result = new ReturnStatement(Loc.initial, IntegerExp.literal!1);
                 return;
             }
+            /* Daiku: The branch of a hardware `if` is a separate function, so an enclosing loop is
+             * not visible here. Without this check, the message would be that there is no loop. The
+             * actual reason is that the number of iterations can not depend on a hardware value.
+             */
+            else if (auto e = daiku.checkJump(bs.loc, "break", sc))
+            {
+                result = e;
+                return;
+            }
             else
                 error(bs.loc, "`break` is not inside a loop or `switch`");
             return setError();
@@ -3137,6 +3172,12 @@ version (IN_LLVM)
             {
                 // Replace continue; with return 0;
                 result = new ReturnStatement(Loc.initial, IntegerExp.literal!0);
+                return;
+            }
+            // Daiku: Same as for `break`. The loop is not visible in the branch of a hardware `if`.
+            else if (auto e = daiku.checkJump(cs.loc, "continue", sc))
+            {
+                result = e;
                 return;
             }
             else

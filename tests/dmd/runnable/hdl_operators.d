@@ -135,11 +135,45 @@ void rightOperands()
     assert((evaluate(left, "a") < evaluate(right, "b")) == "<right" && order == "ab");
 }
 
+struct Member
+{
+    Bool name = Bool("m");
+
+    @logic void run(Bool a, Bool b)
+    {
+        if (a)
+            note("m");
+        else if (name == a)
+            note("name");
+        else if (b)
+            note("else if");
+        else
+        {
+            static foreach (i; 1 .. 3)
+                note(textOf(long(i)));
+        }
+    }
+
+    @logic void generic(T)(T a)
+    {
+        static foreach (i; 0 .. 2)
+        {
+            if (a == i)
+                note(T.stringof);
+        }
+    }
+}
+
 void main()
 {
     operators();
     ordinary();
     rightOperands();
+
+    auto a = Bool("a"), b = Bool("b"), c = Value("c");
+    assert(record({ Member().run(a, b); }) == "if a{m;}{if (m==a)@146{name;}{if b{else if;}{1;2;}}}");
+    assert(record({ Member().generic(c); })
+        == "if (c==0)@161{Value;}if (c==1)@161{Value;}");
 
     printf("Success\n");
 }
