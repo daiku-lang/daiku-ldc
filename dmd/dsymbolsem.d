@@ -5959,6 +5959,10 @@ else
 
             idec.storage_class |= sc.stc;
             idec.userAttribDecl = sc.userAttribDecl;
+            /* Daiku: An interface can not be a component. Without this call, `@component` and
+             * `@port` would be ignored, as only classes and structs are checked elsewhere.
+             */
+            daiku.completeClass(idec, sc);
         }
         else if (idec.symtab)
         {
