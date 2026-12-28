@@ -164,3 +164,21 @@ void convertOperands(EXP op, ref Expression e1, ref Expression e2, Scope* sc)
     e2 = convertConstant(e2, e1.type.toBasetype().mutableOf().unSharedOf(), sc);
     e1 = convertConstant(e1, e2.type.toBasetype().mutableOf().unSharedOf(), sc);
 }
+
+/**
+ * Remember the expected type of `condition ? a : b`. It is needed if both operands are constants.
+ */
+void setExpectedType(CondExp e, Type type)
+{
+    if (type && type.toBasetype().ty == Tstruct)
+        expectedTypes[cast(void*) e] = type.toBasetype();
+}
+
+/// Returns: The type which was set using `setExpectedType`, or null.
+Type expectedType(CondExp e)
+{
+    auto type = cast(void*) e in expectedTypes;
+    return type ? *type : null;
+}
+
+private __gshared Type[void*] expectedTypes;

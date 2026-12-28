@@ -82,6 +82,13 @@ void ordinary()
     static assert(is(typeof(a == b) == bool) && is(typeof(a < b) == bool));
 }
 
+@logic Value choose(Bool c, Value a, Value b)
+{
+    // Conditions of type `bool` are not changed.
+    enum small = true;
+    return c ? a : small ? b : a;
+}
+
 // Only accepts some types.
 struct Left
 {
@@ -164,6 +171,12 @@ struct Member
     }
 }
 
+@logic auto lambda(Value a)
+{
+    auto pick = (Bool x) => x ? a : Value("n");
+    return pick(Bool("l"));
+}
+
 void main()
 {
     operators();
@@ -171,9 +184,11 @@ void main()
     rightOperands();
 
     auto a = Bool("a"), b = Bool("b"), c = Value("c");
-    assert(record({ Member().run(a, b); }) == "if a{m;}{if (m==a)@146{name;}{if b{else if;}{1;2;}}}");
+    assert(choose(a, Value("b"), c).text == "(a?b:c)");
+    assert(record({ Member().run(a, b); }) == "if a{m;}{if (m==a)@153{name;}{if b{else if;}{1;2;}}}");
     assert(record({ Member().generic(c); })
-        == "if (c==0)@161{Value;}if (c==1)@161{Value;}");
+        == "if (c==0)@168{Value;}if (c==1)@168{Value;}");
+    assert(lambda(c).text == "(l?c:n)");
 
     printf("Success\n");
 }

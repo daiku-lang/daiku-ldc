@@ -3295,6 +3295,12 @@ Expression inferType(Expression e, Type t, int flag = 0)
     Expression visitTer(CondExp ce)
     {
         Type tb = t.toBasetype();
+        /* Daiku: In `UInt!8 x = condition ? 1 : 2;`, both constants have to be converted to
+         * `UInt!8` if the condition is a hardware value. The operands do not contain this type, and
+         * it is not available when the expression is analyzed. This is the only place which knows
+         * both, so the type is stored for `lowerConditional`.
+         */
+        daiku.setExpectedType(ce, t);
         ce.e1 = inferType(ce.e1, tb, flag);
         ce.e2 = inferType(ce.e2, tb, flag);
         return ce;

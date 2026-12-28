@@ -132,6 +132,39 @@ Expression lowerNot(NotExp exp, Scope* sc)
 }
 
 /**
+ * Lower `condition ? a : b` to `daiku.core.hooks.select(condition, a, b)`.
+ *
+ * Both operands are always evaluated. This is only possible in `@logic` functions, as the
+ * condition is evaluated during elaboration in all other functions.
+ *
+ * Params:
+ *     exp = the expression
+ *     condition = the condition, after semantic analysis
+ *     sc = the current scope
+ *
+ * Returns:
+ * The analyzed result, or null if the condition is not a hardware value.
+ */
+Expression lowerConditional(CondExp exp, Expression condition, Scope* sc)
+{
+    if (condition.isTypeExp() || !isHardware(condition.type, sc))
+        return null;
+    if (!checkCondition(exp.loc, "?:", condition, sc))
+        return ErrorExp.get();
+    auto e1 = resolveProperties(sc, exp.e1.expressionSemantic(sc));
+    auto e2 = resolveProperties(sc, exp.e2.expressionSemantic(sc));
+    if (auto type = expectedType(exp))
+    {
+        e1 = convertConstant(e1, type, sc);
+        e2 = convertConstant(e2, type, sc);
+    }
+    convertOperands(EXP.question, e1, e2, sc);
+    if (e1.isErrorExp() || e2.isErrorExp())
+        return ErrorExp.get();
+    return analyzeCall(callHook(exp.loc, "select", condition, e1, e2), sc);
+}
+
+/**
  * Verify that a hardware value can be used as a condition.
  *
  * Params:

@@ -15391,6 +15391,18 @@ version (IN_LLVM)
 
         Expression ec = exp.econd.expressionSemantic(sc);
         ec = resolveProperties(sc, ec);
+
+        /* Daiku: `c ? a : b` is a multiplexer if `c` is a hardware value: it becomes `select(c, a,
+         * b)`. D would convert `c` to `bool` and only evaluate one of the operands while the
+         * circuit is built. The condition is known now. The other operands are analyzed by this
+         * function, as their constants need the type of the other operand or of the result.
+         */
+        if (auto e = daiku.lowerConditional(exp, ec, sc))
+        {
+            result = e;
+            return;
+        }
+
         ec = ec.toBoolean(sc);
 
         CtorFlow ctorflow_root = sc.ctorflow.clone();

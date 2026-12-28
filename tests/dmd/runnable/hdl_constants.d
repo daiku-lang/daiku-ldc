@@ -92,6 +92,13 @@ struct Unchecked
     }
 }
 
+@logic Small conditional(Bool condition, Small value)
+{
+    Small a = condition ? 1 : 2;
+    Small b = condition ? value : 4;
+    return condition ? a + b : 0;
+}
+
 void main()
 {
     assert(argument(5).value == 5);
@@ -121,6 +128,9 @@ void main()
 
     assert((a + 1).value == 7);
     assert(a == 6 && 6 == a && !(a == 7));
+
+    assert(conditional(Bool("true"), Small(8)).value == 9);
+    assert(conditional(Bool("false"), Small(8)).value == 0);
 
     Unchecked unchecked = 1000;
     assert(unchecked.value == 1000);
