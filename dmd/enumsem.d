@@ -44,6 +44,7 @@ import dmd.expressionsem;
 import dmd.func;
 import dmd.funcsem;
 import dmd.globals;
+import daiku = dmd.hdl;
 import dmd.id;
 import dmd.identifier;
 import dmd.importc;
@@ -398,6 +399,16 @@ void enumMemberSemantic(Scope* sc, EnumMember em)
 
     // The first enum member is special
     bool first = (em == (*em.ed.members)[0]);
+
+    /* Daiku: In `enum State : Bits!2 { idle, run }`, the members are numbered automatically. For
+     * members without a value, the code below adds 1 to the previous member and compares it to the
+     * maximum of the base type. This has to be evaluated at compile time, which is not possible for
+     * hardware values, as their operators create a circuit. Therefore, the number is calculated as
+     * an integer and stored as the value of the member. It has to be set before `em.value` is used
+     * below, where it is converted to the base type like a value from the source code.
+     */
+    if (!daiku.numberMember(em, sc))
+        return errorReturn();
 
     if (em.origType)
     {
