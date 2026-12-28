@@ -2567,6 +2567,20 @@ version (IN_LLVM)
 
         //printf("ReturnStatement.dsymbolSemantic() %s\n", toChars(rs));
 
+        /* Daiku: The branches of a hardware `if` are function literals, see `lowerIf`. In a branch,
+         * `return` would only leave this literal, and would determine its return type. It has to
+         * refer to the function which was written by the user, and must not leave it, as the other
+         * branch is a part of the circuit as well. So the value is added to a list instead. If a
+         * function contains such a statement, all of its other `return` statements also have to use
+         * the list. Everything below refers to the innermost function, so this has to be done
+         * first.
+         */
+        if (auto e = daiku.lowerReturn(rs, sc))
+        {
+            result = e;
+            return;
+        }
+
         FuncDeclaration fd = sc.parent.isFuncDeclaration();
 
         if (fd.fes)

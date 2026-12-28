@@ -45,6 +45,7 @@ import dmd.expressionsem;
 import dmd.func;
 import dmd.funcsem;
 import dmd.globals;
+import daiku = dmd.hdl;
 import dmd.id;
 import dmd.identifier;
 import dmd.init;
@@ -610,6 +611,14 @@ private extern(C++) final class Semantic3Visitor : Visitor
                 bool inferRef = (f.isRef && (funcdecl.storage_class & STC.auto_));
 
                 funcdecl.fbody = funcdecl.fbody.statementSemantic(sc2);
+                /* Daiku: If a `return` depends on a hardware value, the function does not return at
+                 * this point. All values are collected and combined at the end, see `lowerReturn`.
+                 * This adds the declaration of the list to the start of the function and the final
+                 * `return` to its end. Whether this is necessary is only known after all statements
+                 * were analyzed. It has to be done before D verifies below that the function
+                 * returns a value on every path.
+                 */
+                daiku.finishFunction(funcdecl, sc2);
                 if (!funcdecl.fbody)
                     funcdecl.fbody = new CompoundStatement(Loc.initial, new Statements());
 

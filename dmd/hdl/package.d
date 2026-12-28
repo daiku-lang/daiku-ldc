@@ -13,3 +13,4 @@ public import dmd.hdl.constants : convertConstant, convertOperands, isConvertibl
 public import dmd.hdl.control : checkJump, lowerIf, lowerSwitch;
 public import dmd.hdl.enums : numberMember;
 public import dmd.hdl.operators : hasBinaryOperator, lowerBinary, lowerConditional, lowerNot;
+public import dmd.hdl.returns : finishFunction, lowerReturn;
