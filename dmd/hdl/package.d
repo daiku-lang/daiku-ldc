@@ -1,0 +1,8 @@
+/**
+ * Extension of the front end for hardware descriptions.
+ *
+ * This module contains all functions which are called by the other parts of the front end. It
+ * should be imported as `import daiku = dmd.hdl;`, so that all calls start with `daiku`.
+ */
+
+module dmd.hdl;
