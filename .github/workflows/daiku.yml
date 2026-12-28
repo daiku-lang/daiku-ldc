@@ -1,0 +1,120 @@
+# Builds and tests the compiler of Daiku. All other workflows belong to LDC and are disabled in the
+# settings of this repository, so that new versions of LDC can be merged without conflicts.
+#
+# A tag such as `v1.43.0-daiku.alpha.1` publishes a release, which is used by the images in
+# https://github.com/daiku-lang/daiku-container.
+name: Daiku
+
+on:
+  push:
+    branches: [daiku]
+    tags: ['v*-daiku.*']
+  pull_request:
+    branches: [daiku]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Only the latest commit of a branch is interesting.
+concurrency:
+  group: daiku-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 120
+    steps:
+      # Without git, the next step would download an archive without submodules.
+      - name: Install git
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git
+
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      # The version of the compiler contains the tag or the commit.
+      - name: Allow git to read the repository
+        run: git config --global --add safe.directory '*'
+
+      - name: Install the tools
+        run: .github/daiku/install-tools.sh /opt/host-ldc
+
+      - name: Build
+        run: .github/daiku/build.sh /opt/host-ldc /opt/daiku
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: compiler
+          path: /opt/daiku/ldc2-*.tar.xz
+          if-no-files-found: error
+          # The archive is already compressed.
+          compression-level: 0
+          retention-days: 14
+
+  # All tests use the archive, so they can be repeated without building the compiler again.
+  front-end:
+    name: Front end
+    needs: build
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # The tests for hardware descriptions have the prefix `hdl_` and are a part of all groups.
+        tests: [compilable, fail_compilation, runnable]
+    steps:
+      - name: Install the tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git g++ xz-utils
+
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: compiler
+          path: /opt/daiku
+
+      - name: Extract the compiler
+        run: |
+          mkdir /opt/daiku/ldc
+          tar xJf /opt/daiku/ldc2-*.tar.xz -C /opt/daiku/ldc --strip-components=1
+          /opt/daiku/ldc/bin/ldc2 --version
+
+      - name: Test
+        run: .github/daiku/test.sh /opt/daiku/ldc /opt/daiku/results ${{ matrix.tests }}
+
+  release:
+    name: Publish the release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [build, front-end]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: compiler
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          case "$TAG" in
+              *alpha*|*beta*) prerelease=--prerelease ;;
+              *) prerelease= ;;
+          esac
+          sha256sum ldc2-*.tar.xz | tee sha256sums.txt
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag $prerelease \
+              --title "$TAG" --notes "LDC with support for hardware descriptions. Requires Debian 13 or a similar system." \
+              ldc2-*.tar.xz sha256sums.txt
