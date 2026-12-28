@@ -9,3 +9,4 @@ module dmd.hdl;
 
 public import dmd.hdl.constants : convertConstant, convertOperands, isConvertible;
 public import dmd.hdl.enums : numberMember;
+public import dmd.hdl.operators : hasBinaryOperator, lowerBinary, lowerNot;

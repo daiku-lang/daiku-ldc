@@ -10651,6 +10651,17 @@ version (IN_LLVM)
             e.e1 = resolveAliasThis(sc, e.e1);
 
         e.e1 = resolveProperties(sc, e.e1);
+
+        /* Daiku: `!a` is a gate if `a` is a hardware value. D does not allow to overload this
+         * operator and converts the operand to `bool`, whose value would have to be known while the
+         * circuit is built. So `a.opHardwareUnary!"!"()` has to be used before this conversion.
+         */
+        if (auto ex = daiku.lowerNot(e, sc))
+        {
+            result = ex;
+            return;
+        }
+
         e.e1 = e.e1.toBoolean(sc);
         if (e.e1.type == Type.terror)
         {
@@ -14564,9 +14575,17 @@ version (IN_LLVM)
             e1x = resolveAliasThis(sc, e1x);
 
         e1x = resolveProperties(sc, e1x);
-        e1x = e1x.toBoolean(sc);
 
-        if (sc.condition)
+        /* Daiku: `a && b` is a gate if `a` is a hardware value. D converts both operands to `bool`,
+         * which has to be avoided, as the value of `a` is not known while the circuit is built. For
+         * the same reason, the result can not be determined using only `a`. The operator is lowered
+         * as soon as `b` has been analyzed, see below.
+         */
+        const isHardware = daiku.hasBinaryOperator(e1x);
+        if (!isHardware)
+            e1x = e1x.toBoolean(sc);
+
+        if (sc.condition && !isHardware)
         {
             /* If in static if, don't evaluate e2 if we don't have to.
              */
@@ -14591,6 +14610,17 @@ version (IN_LLVM)
             e2x = resolveAliasThis(sc, e2x);
 
         e2x = resolveProperties(sc, e2x);
+
+        /* Daiku: Both operands are known now, so `a && b` can be replaced by
+         * `a.opHardwareBinary!"&&"(b)`. It is sufficient if one of them is a hardware value. This
+         * has to be done before `b` is converted to `bool`. Both operands are always evaluated, as
+         * both are a part of the circuit.
+         */
+        if (auto e = daiku.lowerBinary(exp.loc, exp.op, e1x, e2x, sc))
+        {
+            result = e;
+            return;
+        }
 
         auto f1 = checkNonAssignmentArrayOp(e1x);
         auto f2 = checkNonAssignmentArrayOp(e2x);
@@ -14643,6 +14673,18 @@ version (IN_LLVM)
             result = ex;
             return;
         }
+        /* Daiku: The comparison of hardware values is a part of the circuit, so its result is a
+         * `Bool` instead of a `bool`. This can not be implemented with `opCmp`: it returns an
+         * integer which is compared to zero, and does not know which operator was used. Both
+         * operands have been analyzed, so `a < b` can be replaced by `a.opHardwareBinary!"<"(b)`
+         * before D uses `opCmp`.
+         */
+        if (auto e = daiku.lowerBinary(exp.loc, exp.op, exp.e1, exp.e2, sc))
+        {
+            result = e;
+            return;
+        }
+
         Type t1 = exp.e1.type.toBasetype();
         Type t2 = exp.e2.type.toBasetype();
         if (t1.ty == Tclass && exp.e2.op == EXP.null_ || t2.ty == Tclass && exp.e1.op == EXP.null_)
@@ -14920,6 +14962,17 @@ version (IN_LLVM)
             result = e;
             return;
         }
+        /* Daiku: As for `<`, the result has to be a `Bool`. `opEquals` is not sufficient, as D
+         * converts its result to `bool`, and negates it for `!=`. Without `opEquals`, D would
+         * compare the memory of the structs. So `a == b` is replaced by
+         * `a.opHardwareBinary!"=="(b)` before that.
+         */
+        if (auto e = daiku.lowerBinary(exp.loc, exp.op, exp.e1, exp.e2, sc))
+        {
+            result = e;
+            return;
+        }
+
         if (exp.e1.op == EXP.type || exp.e2.op == EXP.type)
         {
             /* https://issues.dlang.org/show_bug.cgi?id=12520

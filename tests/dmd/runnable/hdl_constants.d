@@ -120,6 +120,7 @@ void main()
     assert(array[1].value == 4);
 
     assert((a + 1).value == 7);
+    assert(a == 6 && 6 == a && !(a == 7));
 
     Unchecked unchecked = 1000;
     assert(unchecked.value == 1000);
