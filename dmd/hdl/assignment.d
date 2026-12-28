@@ -124,3 +124,16 @@ Statement nameVariable(Statement s, Scope* sc)
         new StringExp(vd.loc, name));
     return new ExpStatement(vd.loc, call);
 }
+
+/**
+ * Mark a variable as `scope` if it is initialized with a function literal in a `@logic` function.
+ *
+ * Such a function is only used while the circuit is built, so it does not need a closure. A closure
+ * could not contain hardware values, as they have a destructor.
+ */
+void markLocalFunction(VarDeclaration vd, Scope* sc)
+{
+    auto ei = vd._init ? vd._init.isExpInitializer() : null;
+    if (ei && ei.exp.isFuncExp() && isLogic(sc))
+        vd.storage_class |= STC.scope_;
+}

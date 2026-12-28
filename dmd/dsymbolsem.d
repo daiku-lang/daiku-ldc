@@ -47,6 +47,7 @@ import dmd.expressionsem;
 import dmd.func;
 import dmd.funcsem;
 import dmd.globals;
+import daiku = dmd.hdl;
 import dmd.id;
 import dmd.identifier;
 import dmd.importc;
@@ -3085,6 +3086,14 @@ private extern(C++) final class DsymbolSemanticVisitor : Visitor
                         dsym._init = dsym._init.initializerSemantic(sc, dsym.type, INITinterpret);
                     }
 
+                    /* Daiku: A variable in a `@logic` function can contain a function literal which
+                     * uses local hardware values. D would allocate a closure for it, which is an
+                     * error because these values have a destructor. The literal is only called
+                     * while the circuit is built, so the variable is marked as `scope`, which
+                     * avoids the closure. This has to be done before the following code handles
+                     * `scope` variables.
+                     */
+                    daiku.markLocalFunction(dsym, sc);
                     if (ei && dsym.isScope())
                     {
                         Expression ex = ei.exp.lastComma();
