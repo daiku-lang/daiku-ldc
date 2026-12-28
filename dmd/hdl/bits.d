@@ -1,5 +1,5 @@
 /**
- * Lowering of indices and slices, whose operands determine the type of the result.
+ * Lowering of indices, slices and shifts, whose operands determine the type of the result.
  *
  * The operands are therefore evaluated at compile time and are passed as template arguments.
  */
@@ -18,6 +18,7 @@ import dmd.expression;
 import dmd.expressionsem;
 import dmd.globals;
 import dmd.hdl.library;
+import dmd.hdrgen : EXPtoString;
 import dmd.id;
 import dmd.init;
 import dmd.location;
@@ -89,6 +90,30 @@ Expression checkIndexAssign(ArrayExp exp)
         return null;
     error(exp.loc, "single bits of `%s` can not be assigned", exp.e1.toChars());
     return ErrorExp.get();
+}
+
+/**
+ * Lower a shift by a constant number of bits.
+ *
+ * `a << 2` becomes `a.opHardwareShift!("<<", 2)()`.
+ *
+ * Params:
+ *     exp = the expression. Both operands have been analyzed.
+ *     sc = the current scope
+ *
+ * Returns:
+ * The analyzed result, or null if the left operand is not a hardware value.
+ */
+Expression lowerShift(BinExp exp, Scope* sc)
+{
+    if (!findOperator(exp.e1, Operator.shift))
+        return null;
+    auto count = toConstant(exp.e2, "the right operand of a shift", sc);
+    if (!count)
+        return ErrorExp.get();
+    auto tiargs = toArguments(exp.loc, EXPtoString(exp.op));
+    tiargs.push(count);
+    return callOperator(exp.loc, exp.e1, Operator.shift, tiargs, null, sc);
 }
 
 /**

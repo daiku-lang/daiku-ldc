@@ -14468,6 +14468,22 @@ version (IN_LLVM)
 
     private void visitShift(BinExp exp)
     {
+        /* Daiku: The width of the result of `a << 2` depends on the number of bits, so it has to be
+         * a template argument: `a.opHardwareShift!("<<", 2)()`. `opBinary`, which is used below,
+         * would only receive a run-time argument. The operands have to be analyzed first. Usually,
+         * this is done by `opOverloadBinary`, which does not analyze them again.
+         */
+        if (auto e = binSemanticProp(exp, sc))
+        {
+            result = e;
+            return;
+        }
+        if (auto e = daiku.lowerShift(exp, sc))
+        {
+            result = e;
+            return;
+        }
+
         if (Expression e = exp.opOverloadBinary(sc, aliasThisStop))
         {
             result = e;
