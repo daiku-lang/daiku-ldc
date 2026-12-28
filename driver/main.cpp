@@ -996,6 +996,9 @@ void registerPredefinedTargetVersions() {
 /// configuration with VersionCondition.
 void registerPredefinedVersions() {
   VersionCondition::addPredefinedGlobalIdent("LDC");
+  // Daiku: Allows code to detect this compiler. The library also has to compile with other D
+  // compilers, which do not lower operators and statements for hardware values.
+  VersionCondition::addPredefinedGlobalIdent("Daiku");
   VersionCondition::addPredefinedGlobalIdent("all");
   VersionCondition::addPredefinedGlobalIdent("D_Version2");
 

@@ -392,6 +392,11 @@ extern (C++) final class VersionCondition : DVCondition
             case "IA64":
             case "iOS":
             case "LDC":
+            /* Daiku: The compiler defines this version, so that code can use `version (Daiku)` for
+             * syntax which other D compilers do not support. As for `LDC`, users must not define it
+             * themselves.
+             */
+            case "Daiku":
             case "linux":
             case "LittleEndian":
             case "LoongArch32":
