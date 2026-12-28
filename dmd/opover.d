@@ -308,6 +308,13 @@ Expression opOverloadArray(ArrayExp ae, Scope* sc)
 {
     ae.e1 = ae.e1.expressionSemantic(sc);
     ae.e1 = resolveProperties(sc, ae.e1);
+    /* Daiku: The width of a slice of a hardware value is a part of its type, so the bounds have to
+     * be template arguments: `a[0 .. 4]` becomes `a.opHardwareSlice!(0, 4)()`. The operators of D,
+     * which are used below, receive the bounds as run-time arguments. Only `a` has been analyzed at
+     * this point, which is necessary to know its type and the value of `$`.
+     */
+    if (auto e = daiku.lowerIndex(ae, sc))
+        return e;
     Expression ae1old = ae.e1;
     const(bool) maybeSlice = (ae.arguments.length == 0 || ae.arguments.length == 1 && (*ae.arguments)[0].isIntervalExp());
     IntervalExp ie = null;

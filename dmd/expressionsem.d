@@ -12032,6 +12032,12 @@ version (IN_LLVM)
 
             ae.e1 = ae.e1.expressionSemantic(sc);
             ae.e1 = resolveProperties(sc, ae.e1);
+            /* Daiku: For hardware values, `a[1]` returns a copy of a bit. Assigning to it would
+             * have no effect, so this is an error. It is reported before D searches for
+             * `opIndexAssign`, as its message would suggest to add this function to the type.
+             */
+            if (auto e = daiku.checkIndexAssign(ae))
+                return setResult(e);
             Expression ae1old = ae.e1;
 
             const(bool) maybeSlice =
