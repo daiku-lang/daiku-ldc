@@ -619,6 +619,14 @@ private extern(C++) final class Semantic3Visitor : Visitor
                  * returns a value on every path.
                  */
                 daiku.finishFunction(funcdecl, sc2);
+
+                /* Daiku: Reports code which can not be a part of a circuit, such as a loop which
+                 * depends on run-time values. This is done for the complete body of a `@logic`
+                 * function, as the types of all expressions have to be known, and all hardware
+                 * statements have to be lowered: every `if` which still exists here depends on an
+                 * ordinary value.
+                 */
+                daiku.checkLogic(funcdecl, sc2);
                 if (!funcdecl.fbody)
                     funcdecl.fbody = new CompoundStatement(Loc.initial, new Statements());
 

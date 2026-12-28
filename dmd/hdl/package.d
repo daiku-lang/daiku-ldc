@@ -12,6 +12,7 @@ module dmd.hdl;
 
 public import dmd.hdl.assignment : lowerAssign, lowerVoidAssign, markLocalFunction, nameVariable;
 public import dmd.hdl.bits : checkIndexAssign, lowerIndex, lowerShift;
+public import dmd.hdl.checker : checkLogic;
 public import dmd.hdl.constants : convertConstant, convertOperands, isConvertible, setExpectedType;
 public import dmd.hdl.control : checkJump, lowerIf, lowerSwitch;
 public import dmd.hdl.declarations : checkAnonymous, completeClass, completeStruct;
