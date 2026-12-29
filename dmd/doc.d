@@ -1456,6 +1456,28 @@ void emitComment(Dsymbol s, ref OutBuffer buf, Scope* sc)
             }
         }
 
+        /**
+         * Private declarations are only documented if the macro `DDOC_PRIVATE` is defined, for example by
+         * `DDOC_PRIVATE = $0`. It is not defined by default.
+         *
+         * Private declarations are not wrapped in a macro instead, as they would influence the output even if
+         * the macro is empty: the numbers in the anchors of overloads, and the target of a `ditto`.
+         *
+         * Returns: true if a declaration is private and must be skipped
+         */
+        extern (D) bool isPrivate(Visibility visibility)
+        {
+            if (visibility.kind != Visibility.Kind.private_ && sc.visibility.kind != Visibility.Kind.private_)
+                return false;
+
+            // A macro which is not defined is replaced by nothing.
+            OutBuffer test;
+            test.writestring("$(DDOC_PRIVATE shown)");
+            size_t end = test.length;
+            sc._module.macrotable.expand(test, 0, end, null, global.recursionLimit, &isIdStart, &isIdTail);
+            return test.length == 0;
+        }
+
         override void visit(Import imp)
         {
             if (imp.visible().kind != Visibility.Kind.public_ && sc.visibility.kind != Visibility.Kind.export_)
@@ -1490,7 +1512,7 @@ void emitComment(Dsymbol s, ref OutBuffer buf, Scope* sc)
                         return;
                     }
                 }
-                if (d.visibility.kind == Visibility.Kind.private_ || sc.visibility.kind == Visibility.Kind.private_)
+                if (isPrivate(d.visibility))
                     return;
             }
             if (!com)
@@ -1511,7 +1533,7 @@ void emitComment(Dsymbol s, ref OutBuffer buf, Scope* sc)
             }
             else
             {
-                if (ad.visible().kind == Visibility.Kind.private_ || sc.visibility.kind == Visibility.Kind.private_)
+                if (isPrivate(ad.visible()))
                     return;
                 if (!ad.comment)
                     return;
@@ -1524,7 +1546,7 @@ void emitComment(Dsymbol s, ref OutBuffer buf, Scope* sc)
         override void visit(TemplateDeclaration td)
         {
             //printf("TemplateDeclaration::emitComment() '%s', kind = %s\n", td.toChars(), td.kind());
-            if (td.visible().kind == Visibility.Kind.private_ || sc.visibility.kind == Visibility.Kind.private_)
+            if (isPrivate(td.visible()))
                 return;
             if (!td.comment)
                 return;
@@ -1538,7 +1560,7 @@ void emitComment(Dsymbol s, ref OutBuffer buf, Scope* sc)
 
         override void visit(EnumDeclaration ed)
         {
-            if (ed.visible().kind == Visibility.Kind.private_ || sc.visibility.kind == Visibility.Kind.private_)
+            if (isPrivate(ed.visible()))
                 return;
             if (ed.isAnonymous() && ed.members)
             {
@@ -1559,7 +1581,7 @@ void emitComment(Dsymbol s, ref OutBuffer buf, Scope* sc)
         override void visit(EnumMember em)
         {
             //printf("EnumMember::emitComment(%p '%s'), comment = '%s'\n", em, em.toChars(), em.comment);
-            if (em.visible().kind == Visibility.Kind.private_ || sc.visibility.kind == Visibility.Kind.private_)
+            if (isPrivate(em.visible()))
                 return;
             if (!em.comment)
                 return;
