@@ -1,8 +1,8 @@
 # Builds and tests the compiler of Daiku. All other workflows belong to LDC and are disabled in the
 # settings of this repository, so that new versions of LDC can be merged without conflicts.
 #
-# A tag such as `v1.43.0-daiku.alpha.1` publishes a release, which is used by the images in
-# https://github.com/daiku-lang/daiku-container.
+# A tag such as `v1.43.0-daiku.alpha.1` publishes a release, and every commit of the branch `daiku` replaces the
+# files of the release `edge`. Both are used by the images in https://github.com/daiku-lang/daiku-container.
 name: Daiku
 
 on:
@@ -92,6 +92,40 @@ jobs:
 
       - name: Test
         run: .github/daiku/test.sh /opt/daiku/ldc /opt/daiku/results ${{ matrix.tests }}
+
+  # The tag `edge` is not moved, as the compiler uses the tag of a commit as its version. The name of the archive
+  # contains the commit.
+  edge:
+    name: Update the release edge
+    if: github.ref == 'refs/heads/daiku'
+    needs: [build, front-end]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: compiler
+
+      # The old archive is removed last, so that the archive in `sha256sums.txt` always exists.
+      - name: Replace the files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          archive=$(ls ldc2-*.tar.xz)
+          sha256sum "$archive" | tee sha256sums.txt
+          gh release view edge > /dev/null || gh release create edge --verify-tag --prerelease --title edge \
+              --notes "The latest state of the branch daiku. The files are replaced by every commit, so use another release if you need a fixed version."
+          gh release upload edge "$archive" --clobber
+          gh release upload edge sha256sums.txt --clobber
+          gh release view edge --json assets --jq '.assets[].name' | while read -r name
+          do
+              case "$name" in
+                  "$archive"|sha256sums.txt) ;;
+                  *) gh release delete-asset edge "$name" --yes ;;
+              esac
+          done
 
   release:
     name: Publish the release
