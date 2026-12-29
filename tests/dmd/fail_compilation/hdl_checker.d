@@ -2,29 +2,36 @@
 REQUIRED_ARGS: -Icompilable -Icompilable/imports
 TEST_OUTPUT:
 ---
-fail_compilation/hdl_checker.d(70): Error: parameter `a` of a `@logic` function must be passed by value
-fail_compilation/hdl_checker.d(70): Error: parameter `b` of a `@logic` function must be passed by value
-fail_compilation/hdl_checker.d(90): Error: a loop in a `@logic` function must be a `static foreach`
-fail_compilation/hdl_checker.d(92): Error: a loop in a `@logic` function must be a `static foreach`
-fail_compilation/hdl_checker.d(93): Error: the condition `global` is neither a hardware value nor known at compile time
-fail_compilation/hdl_checker.d(94): Error: `switch` on an ordinary value is not possible in a `@logic` function
-fail_compilation/hdl_checker.d(98): Error: `throw` is not possible in a `@logic` function
-fail_compilation/hdl_checker.d(104): Error: `constant` is not a hardware value, so it can not be modified in a `@logic` function
-fail_compilation/hdl_checker.d(105): Error: `constant` is not a hardware value, so it can not be modified in a `@logic` function
-fail_compilation/hdl_checker.d(106): Error: the value of variable `variable` is neither a hardware value nor known at compile time
-fail_compilation/hdl_checker.d(107): Error: a `@logic` function can not contain the static variable `persistent`
-fail_compilation/hdl_checker.d(108): Error: a `@logic` function can only create components, not `hdl_checker.Ordinary`
-fail_compilation/hdl_checker.d(109): Error: argument `global` of `takesInt` is neither a hardware value nor a component, and is not known at compile time
-fail_compilation/hdl_checker.d(110): Error: `returnsInt` returns a value of type `int`. A `@logic` function can only use hardware values, components and compile-time values
-fail_compilation/hdl_checker.d(110): Error: the value of variable `returned` is neither a hardware value nor known at compile time
-fail_compilation/hdl_checker.d(111): Error: `this.register` can not be passed by reference to `byReference`
-fail_compilation/hdl_checker.d(112): Error: the condition `global` is neither a hardware value nor known at compile time
-fail_compilation/hdl_checker.d(113): Error: `bundle` has the type of a port. Such a type can only be used in `port`
-fail_compilation/hdl_checker.d(115): Error: the child `this.child` can not depend on a hardware value
-fail_compilation/hdl_checker.d(120): Error: output `this.port.b` can not be read
-fail_compilation/hdl_checker.d(121): Error: output `this.port.sink.data` can not be read
-fail_compilation/hdl_checker.d(122): Error: output `this.port.source.ready` can not be read
-fail_compilation/hdl_checker.d(123): Error: `this.child.port.a` is an input of a child, so it can not be read
+fail_compilation/hdl_checker.d(77): Error: parameter `a` of a `@logic` function must be passed by value
+fail_compilation/hdl_checker.d(77): Error: parameter `b` of a `@logic` function must be passed by value
+fail_compilation/hdl_checker.d(97): Error: a loop in a `@logic` function must be a `static foreach`
+fail_compilation/hdl_checker.d(99): Error: a loop in a `@logic` function must be a `static foreach`
+fail_compilation/hdl_checker.d(100): Error: the condition `global` is neither a hardware value nor known at compile time
+fail_compilation/hdl_checker.d(101): Error: `switch` on an ordinary value is not possible in a `@logic` function
+fail_compilation/hdl_checker.d(105): Error: `throw` is not possible in a `@logic` function
+fail_compilation/hdl_checker.d(111): Error: `constant` is not a hardware value, so it can not be modified in a `@logic` function
+fail_compilation/hdl_checker.d(112): Error: `constant` is not a hardware value, so it can not be modified in a `@logic` function
+fail_compilation/hdl_checker.d(113): Error: the value of variable `variable` is neither a hardware value nor known at compile time
+fail_compilation/hdl_checker.d(114): Error: a `@logic` function can not contain the static variable `persistent`
+fail_compilation/hdl_checker.d(115): Error: a `@logic` function can only create components, not `hdl_checker.Ordinary`
+fail_compilation/hdl_checker.d(116): Error: argument `global` of `takesInt` is neither a hardware value nor a component, and is not known at compile time
+fail_compilation/hdl_checker.d(117): Error: `returnsInt` returns a value of type `int`. A `@logic` function can only use hardware values, components and compile-time values
+fail_compilation/hdl_checker.d(117): Error: the value of variable `returned` is neither a hardware value nor known at compile time
+fail_compilation/hdl_checker.d(118): Error: `this.register` can not be passed by reference to `byReference`
+fail_compilation/hdl_checker.d(119): Error: the condition `global` is neither a hardware value nor known at compile time
+fail_compilation/hdl_checker.d(120): Error: `bundle` has the type of a port. Such a type can only be used in `port`
+fail_compilation/hdl_checker.d(122): Error: the child `this.child` can not depend on a hardware value
+fail_compilation/hdl_checker.d(127): Error: output `this.port.b` can not be read
+fail_compilation/hdl_checker.d(128): Error: output `this.port.sink.data` can not be read
+fail_compilation/hdl_checker.d(129): Error: output `this.port.source.ready` can not be read
+fail_compilation/hdl_checker.d(130): Error: `this.child.port.a` is an input of a child, so it can not be read
+fail_compilation/hdl_checker.d(174): Error: input `this.port.a` can not be assigned
+fail_compilation/hdl_checker.d(175): Error: input `this.port.a` can not be assigned
+fail_compilation/hdl_checker.d(176): Error: input `this.port.list[1]` can not be assigned
+fail_compilation/hdl_checker.d(177): Error: input `this.port.source.data` can not be assigned
+fail_compilation/hdl_checker.d(178): Error: input `this.port.sink.ready` can not be assigned
+fail_compilation/hdl_checker.d(179): Error: `this.child.port.b` is an output of a child, so it can not be assigned
+fail_compilation/hdl_checker.d(181): Error: input `this.port.a` can not be assigned
 ---
 */
 import daiku.core.component;
@@ -133,6 +140,7 @@ class Ordinary
         port.sink = port.source;
         child.a = child.b;
         Bool both = port.sink.both();
+        port.c = port.a;
         auto local = register;
         local = port.a;
         auto lambda = (Bool x) => x && local;
@@ -145,5 +153,43 @@ class Ordinary
         enum size = 3;
         static foreach (i; 0 .. size)
             note(textOf(i));
+    }
+}
+
+@component class Sinks
+{
+    @port struct
+    {
+        @input Value a;
+        @input Value[2] list;
+        @output Value[2] results;
+        @input Stream source;
+        @output Stream sink;
+    }
+
+    Child child;
+
+    @logic void rejected()
+    {
+        port.a = child.b;
+        port.a = void;
+        port.list[1] = port.a;
+        port.source.data = port.a;
+        port.sink.ready = port.source.ready;
+        child.b = port.a;
+        if (port.sink.ready)
+            port.a = child.b;
+    }
+
+    // Everything in this function is valid.
+    @logic void accepted()
+    {
+        port.results[0] = port.list[1];
+        port.results[1] = void;
+        port.sink.data = port.a;
+        port.source.ready = port.sink.ready;
+        child.a = port.a;
+        Value[2] local;
+        local[0] = port.a;
     }
 }

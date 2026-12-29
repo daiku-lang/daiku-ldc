@@ -295,6 +295,8 @@ public:
     override void visit(CallExp e)
     {
         auto fd = e.f;
+        if (auto sink = assignedOperand(e))
+            checkSink(sink);
         if (fd)
         {
             const name = fd.ident.toString();
@@ -343,9 +345,46 @@ public:
             || isBundle(e.type))
             return;
         bool isOwn;
-        if (isOutput(e, isOwn))
+        bool isRegister;
+        if (findDriver(e, isOwn, isRegister) == Driver.component && !isRegister)
             error(e.loc, isOwn ? "output `%s` can not be read"
                 : "`%s` is an input of a child, so it can not be read", e.toChars());
+    }
+
+    /// Returns: The operand which is modified by a lowered assignment, or null for other calls.
+    private extern (D) Expression assignedOperand(CallExp e)
+    {
+        if (!e.f)
+            return null;
+        if (e.f.ident == Id.opAssign)
+        {
+            auto dve = e.e1.isDotVarExp();
+            return dve ? dve.e1 : null;
+        }
+        const name = e.f.ident.toString();
+        if ((name != "assign" && name != "assignUndefined") || !isInLibraryModule(e.f, "hooks"))
+            return null;
+        return (*e.arguments)[0];
+    }
+
+    /**
+     * Report an error if a signal is assigned which is driven by somebody else.
+     *
+     * The library verifies the direction of bundles, as it connects each of their signals.
+     */
+    private extern (D) void checkSink(Expression sink)
+    {
+        auto signal = sink;
+        while (auto ie = signal.isIndexExp())
+            signal = ie.e1;
+        auto dve = signal.isDotVarExp();
+        if (!dve || isBundle(dve.type))
+            return;
+        bool isOwn;
+        bool isRegister;
+        if (findDriver(dve, isOwn, isRegister) == Driver.other)
+            error(sink.loc, isOwn ? "input `%s` can not be assigned"
+                : "`%s` is an output of a child, so it can not be assigned", sink.toChars());
     }
 
     /// Returns: Whether an expression is a port or a register.
@@ -380,15 +419,26 @@ public:
         return false;
     }
 
+    private enum Driver
+    {
+        // The signal is not a part of a port.
+        unknown,
+        // The current component
+        component,
+        // The parent, or a child
+        other,
+    }
+
     /**
-     * Determine whether a signal has to be driven by the current component.
+     * Determine who has to drive a signal of a port.
      *
      * Params:
      *     e = a field of a port
      *     isOwn = set to true for ports of the current component, and to false for the ports of a
      *         child
+     *     isRegister = set to true if the port is a register
      */
-    private extern (D) bool isOutput(DotVarExp e, out bool isOwn)
+    private extern (D) Driver findDriver(DotVarExp e, out bool isOwn, out bool isRegister)
     {
         // The fields from the signal to the port
         VarDeclaration[] fields;
@@ -403,7 +453,7 @@ public:
             auto dve = each.isDotVarExp();
             auto vd = dve ? dve.var.isVarDeclaration() : null;
             if (!vd)
-                return false;
+                return Driver.unknown;
             if (vd.ident == Identifier.idPool("port") && isComponent(dve.e1.type))
             {
                 isOwn = dve.e1.isThisExp() !is null;
@@ -412,17 +462,18 @@ public:
             fields ~= vd;
             each = dve.e1;
         }
-        if (fields.length == 0 || hasRegister(fields[$ - 1]))
-            return false;
+        if (fields.length == 0)
+            return Driver.unknown;
+        isRegister = hasRegister(fields[$ - 1]);
 
-        bool result = true;
+        bool isOutput = true;
         foreach (field; fields)
         {
             // An input reverses the directions of its fields.
             if (hasAttribute(field, "input"))
-                result = !result;
+                isOutput = !isOutput;
         }
-        return result == isOwn;
+        return isOutput == isOwn ? Driver.component : Driver.other;
     }
 
     private extern (D) bool hasRegister(VarDeclaration vd)

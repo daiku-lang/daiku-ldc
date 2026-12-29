@@ -74,7 +74,7 @@ alias attributes(alias symbol) = __traits(getAttributes, symbol);
 
     @logic void update()
     {
-        child.b = port.first;
+        child.a[0] = port.first;
     }
 }
 
