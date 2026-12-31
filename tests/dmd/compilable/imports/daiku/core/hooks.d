@@ -132,5 +132,10 @@ mixin template ComponentMembers()
         final void connect(T...)(ref T ports)
         {
         }
+
+        // Inputs are passed by value, and outputs by reference.
+        final void connectMixed(A, B, C)(A first, ref B output, C last)
+        {
+        }
     }
 }

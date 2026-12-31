@@ -62,3 +62,24 @@ string record(scope void delegate() run)
         return Truth(value);
     }
 }
+
+/// A hardware type with a destructor. The compiler evaluates such arguments before a call.
+@hardware struct Destructible
+{
+    int value;
+
+    this(ref return scope Destructible other)
+    {
+        value = other.value;
+    }
+
+    ~this()
+    {
+    }
+}
+
+/// Returns a value, but can throw an exception.
+@logic Destructible mightThrow(Destructible value)
+{
+    return value;
+}

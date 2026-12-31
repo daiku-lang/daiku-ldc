@@ -29,6 +29,7 @@ import dmd.identifier;
 import dmd.location;
 import dmd.mtype;
 import dmd.optimize;
+import dmd.root.string : startsWith;
 import dmd.statement;
 import dmd.tokens;
 import dmd.typesem;
@@ -104,6 +105,37 @@ private bool isLocalFunction(Expression e)
 {
     auto type = e.type.toBasetype();
     return type.isTypeDelegate() || type.isPtrToFunction() !is null;
+}
+
+/**
+ * Find the argument which was written in a call.
+ *
+ * If an argument has a destructor and a later one can throw an exception, the front end evaluates
+ * the arguments before the call. It replaces `argument` by a variable `__pfx` or `__pfy`. For an
+ * argument which is passed by reference, it creates `auto __pfy = &argument` and passes `*__pfy`.
+ *
+ * Params:
+ *     e = an argument of a call after semantic analysis
+ *
+ * Returns: The initial value of the variable, or `e` if the argument was not replaced.
+ */
+private Expression originalArgument(Expression e)
+{
+    auto pointer = e.isPtrExp();
+    auto variable = (pointer ? pointer.e1 : e).isVarExp();
+    auto vd = variable ? variable.var.isVarDeclaration() : null;
+    if (!vd || !(vd.storage_class & STC.temp) || !vd.ident.toString().startsWith("__pf"))
+        return e;
+    auto initializer = vd._init ? vd._init.isExpInitializer() : null;
+    if (!initializer)
+        return e;
+    auto value = initializer.exp;
+    if (value.isConstructExp() || value.isBlitExp())
+        value = (cast(AssignExp) cast(void*) value).e2;
+    if (!pointer)
+        return value;
+    auto address = value.isAddrExp();
+    return address ? address.e1 : e;
 }
 
 private extern (C++) final class LogicChecker : StoppableVisitor
@@ -319,10 +351,11 @@ public:
                 ~ " hardware values, components and compile-time values", name, e.type.toChars());
 
         auto tf = fd ? fd.type.isTypeFunction() : null;
-        foreach (index, argument; e.arguments ? (*e.arguments)[] : null)
+        foreach (index, passed; e.arguments ? (*e.arguments)[] : null)
         {
-            if (!argument)
+            if (!passed)
                 continue;
+            auto argument = originalArgument(passed);
             if (!containsHardware(argument.type, sc) && !isComponent(argument.type)
                 && !isLocalFunction(argument) && !isConstant(argument))
             {
@@ -536,7 +569,7 @@ public:
         {
             if (argument && index < tf.parameterList.length
                 && tf.parameterList[index].isReference())
-                ignore(argument);
+                ignore(originalArgument(argument));
         }
     }
 
